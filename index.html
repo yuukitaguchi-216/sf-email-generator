@@ -182,11 +182,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
   <!-- ===== TAB 2: SETTINGS ===== -->
   <div class="panel" id="tab-settings">
     <div class="card">
-      <div class="card-title">🔑 Anthropic API設定</div>
+      <div class="card-title">🔑 Google API キー設定</div>
       <div class="fg">
-        <label>APIキー</label>
-        <input type="password" id="apiKey" placeholder="sk-ant-..." oninput="saveKey()">
-        <div class="hint">ブラウザのlocalStorageに保存されます（外部送信はされません）</div>
+        <label>Google API キー</label>
+        <input type="password" id="geminiKey" placeholder="AIzaSy..." oninput="saveKey()">
+        <div class="hint">無料取得: <a href="https://aistudio.google.com/apikey" target="_blank" style="color:var(--accent)">aistudio.google.com/apikey</a> → 「APIキーを作成」（Googleアカウントのみ）| 無料枠: 1,500回/日 | localStorageに保存されます</div>
       </div>
     </div>
 
@@ -332,8 +332,8 @@ let results = [], running = false, abort = false, okCount = 0, errCount = 0;
 
 // ── Init ──────────────────────────────────────────────────
 window.onload = () => {
-  const k = localStorage.getItem('sf_api_key');
-  if (k) document.getElementById('apiKey').value = k;
+  const gk = localStorage.getItem('sf_gemini_key');
+  if (gk) document.getElementById('geminiKey').value = gk;
   document.getElementById('prompt').value = DEFAULT_PROMPT;
 
   const dz = document.getElementById('dz');
@@ -448,14 +448,17 @@ function renderPrev() {
 }
 
 // ── Settings ──────────────────────────────────────────────
-function saveKey() { localStorage.setItem('sf_api_key', document.getElementById('apiKey').value); }
+function saveKey() {
+  localStorage.setItem('sf_gemini_key', document.getElementById('geminiKey').value);
+}
 function resetPrompt() { document.getElementById('prompt').value = DEFAULT_PROMPT; }
 
 // ── Generation ────────────────────────────────────────────
 async function startGen() {
   if (!rows.length) { toast('CSVを読み込んでください', 'err'); goTabName('csv'); return; }
-  const apiKey = document.getElementById('apiKey').value.trim();
-  if (!apiKey) { toast('APIキーを設定してください', 'err'); goTabName('settings'); return; }
+  if (!document.getElementById('geminiKey').value.trim()) {
+    toast('Google APIキーを設定してください', 'err'); goTabName('settings'); return;
+  }
   if (cmap.co < 0) { toast('企業名の列を設定してください', 'err'); goTabName('csv'); return; }
 
   running = true; abort = false; results = []; okCount = 0; errCount = 0;
@@ -480,7 +483,7 @@ async function startGen() {
     addLog(`[${i+1}/${rows.length}] ${co} 処理中...`);
 
     try {
-      const r = await callAPI(apiKey, co, url, name, dept);
+      const r = await callAPI(co, url, name, dept);
       r.co = co; r.url = url; r.name = name; r.dept = dept; r.status = '成功';
       results.push(r);
       okCount++;
@@ -515,7 +518,7 @@ async function startGen() {
 }
 function stopGen() { abort = true; addLog('停止リクエスト送信...', 'info'); }
 
-async function callAPI(apiKey, co, url, name, dept) {
+async function callAPI(co, url, name, dept) {
   const tmpl = document.getElementById('prompt').value;
   const schedule = document.getElementById('schedule').value || '（日程候補は別途ご調整ください）';
   const tone = document.querySelector('input[name="tone"]:checked').value;
@@ -531,34 +534,28 @@ async function callAPI(apiKey, co, url, name, dept) {
 
   if (sender) p = p.replace(/Salesforce \{担当者名\}/g, `Salesforce ${sender}`)
                    .replace(/Salesforce 担当者/g, `Salesforce ${sender}`);
-
   if (tone === 'executive')
     p += '\n\n【追加指示】文体はCxO・経営層向けに、格調高く端的に。';
-
   if (nSub === '3')
     p += '\n\n【追加指示】件名を3パターン出力してください。\n件名1：〇〇\n件名2：〇〇\n件名3：〇〇\n\n本文：\n〇〇\nという形式で出力してください。';
 
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': apiKey,
-      'anthropic-version': '2023-06-01',
-      'anthropic-dangerous-allow-browser-client': '1',
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      max_tokens: 2048,
-      messages: [{ role: 'user', content: p }]
-    })
-  });
-
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err?.error?.message || `HTTP ${res.status}`);
-  }
+  const key = document.getElementById('geminiKey').value.trim();
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: p }] }],
+        generationConfig: { maxOutputTokens: 2048 }
+      })
+    }
+  );
+  if (!res.ok) { const e = await res.json().catch(()=>({})); throw new Error(e?.error?.message || `HTTP ${res.status}`); }
   const data = await res.json();
-  return parseOutput(data.content[0].text, nSub === '3');
+  const txt = data.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!txt) throw new Error('Gemini: レスポンスが空です');
+  return parseOutput(txt, nSub === '3');
 }
 
 function parseOutput(txt, multi) {
