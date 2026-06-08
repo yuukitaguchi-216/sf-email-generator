@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agentforce/Salesforce 提案メール一括生成</title>
+<style>
+:root {
+  --bg: #f0f4f8; --surface: #fff; --surface2: #f5f7fa;
+  --border: #dde3ec; --text: #1a1d23; --text2: #5a6478;
+  --accent: #0176d3; --accent2: #014486; --ok: #2e844a; --err: #c23934;
+  --shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#111827; --surface:#1e2535; --surface2:#263047;
+  --border:#2e3a52; --text:#e2e8f0; --text2:#8b9ab0;
+  --accent:#3b82f6; --accent2:#60a5fa; --ok:#4ade80; --err:#f87171;
+  --shadow:0 2px 8px rgba(0,0,0,.4);
+}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  background:var(--bg);color:var(--text);font-size:14px;line-height:1.6}
+/* Header */
+.hdr{background:linear-gradient(135deg,#032d60,#0176d3);color:#fff;
+  padding:18px 24px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.hdr h1{font-size:18px;font-weight:700;letter-spacing:-.3px}
+.hdr p{font-size:12px;opacity:.75;margin-top:3px}
+/* Layout */
+.wrap{max-width:1100px;margin:0 auto;padding:20px}
+/* Tabs */
+.tabs{display:flex;gap:2px;border-bottom:2px solid var(--border);margin-bottom:20px}
+.tab{padding:9px 18px;background:none;border:none;border-bottom:2px solid transparent;
+  cursor:pointer;color:var(--text2);font-size:13px;font-weight:500;
+  position:relative;bottom:-2px;transition:color .15s}
+.tab:hover{color:var(--accent)}
+.tab.on{color:var(--accent);border-bottom-color:var(--accent)}
+.badge{display:inline-flex;align-items:center;justify-content:center;
+  background:var(--accent);color:#fff;border-radius:10px;font-size:10px;
+  padding:1px 5px;margin-left:5px;min-width:18px}
+.panel{display:none}.panel.on{display:block}
+/* Card */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;
+  padding:18px;margin-bottom:14px;box-shadow:var(--shadow)}
+.card-title{font-size:14px;font-weight:600;margin-bottom:14px;padding-bottom:10px;
+  border-bottom:1px solid var(--border)}
+/* Drop Zone */
+.dz{border:2px dashed var(--border);border-radius:8px;padding:36px;text-align:center;
+  cursor:pointer;background:var(--surface2);transition:all .15s}
+.dz:hover,.dz.drag{border-color:var(--accent);background:rgba(1,118,211,.04)}
+.dz-ico{font-size:36px;margin-bottom:10px}
+.dz p{color:var(--text2);font-size:13px}
+/* Form */
+.fg{margin-bottom:14px}
+.fg label{display:block;font-size:12px;font-weight:600;margin-bottom:5px}
+.fg .hint{font-size:11px;color:var(--text2);margin-bottom:5px}
+.fg input,.fg textarea,.fg select{width:100%;padding:8px 11px;border:1px solid var(--border);
+  border-radius:6px;background:var(--surface2);color:var(--text);font-size:13px;
+  font-family:inherit;transition:border .15s}
+.fg input:focus,.fg textarea:focus,.fg select:focus{outline:none;
+  border-color:var(--accent);box-shadow:0 0 0 3px rgba(1,118,211,.12)}
+.fg textarea{resize:vertical}
+.radio-row{display:flex;gap:16px;flex-wrap:wrap}
+.radio-row label{display:flex;align-items:center;gap:5px;cursor:pointer;font-size:13px;font-weight:normal;white-space:nowrap}
+/* Column mapping */
+.col-map{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:10px}
+.col-map label{font-size:11px;color:var(--text2);display:block;margin-bottom:3px}
+.col-map select{width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:6px;
+  background:var(--surface2);color:var(--text);font-size:12px}
+/* Table */
+.tbl-wrap{overflow-x:auto;margin-top:10px}
+.tbl{width:100%;border-collapse:collapse;font-size:12px}
+.tbl th{background:var(--surface2);padding:7px 9px;border:1px solid var(--border);font-weight:600;text-align:left}
+.tbl td{padding:5px 9px;border:1px solid var(--border);max-width:180px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Stats */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:8px;
+  padding:14px;text-align:center}
+.stat-n{font-size:26px;font-weight:700;color:var(--accent)}
+.stat.ok .stat-n{color:var(--ok)}
+.stat.err .stat-n{color:var(--err)}
+.stat-l{font-size:11px;color:var(--text2);margin-top:3px}
+/* Progress */
+.prog-bar{height:7px;background:var(--surface2);border-radius:4px;overflow:hidden;margin:12px 0 5px}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--accent),#60a5fa);border-radius:4px;transition:width .3s}
+.prog-txt{font-size:11px;color:var(--text2)}
+/* Log */
+.log{background:var(--surface2);border:1px solid var(--border);border-radius:6px;
+  padding:8px 10px;height:130px;overflow-y:auto;font-family:monospace;font-size:11px;
+  margin-top:10px}
+.log-l{padding:1px 0;color:var(--text2)}
+.log-l.ok{color:var(--ok)}.log-l.err{color:var(--err)}.log-l.info{color:var(--accent)}
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border:none;
+  border-radius:6px;cursor:pointer;font-size:13px;font-weight:500;transition:all .15s}
+.btn-p{background:var(--accent);color:#fff}.btn-p:hover:not(:disabled){background:var(--accent2)}
+.btn-s{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+.btn-s:hover:not(:disabled){background:var(--border)}
+.btn-d{background:var(--err);color:#fff}.btn-d:hover:not(:disabled){opacity:.85}
+.btn-lg{padding:11px 22px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+/* Result cards */
+.res-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;
+  padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+.res-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.res-co{font-weight:600;font-size:13px}
+.res-st{font-size:11px;padding:2px 7px;border-radius:9px;
+  background:rgba(46,132,74,.12);color:var(--ok)}
+.res-st.err{background:rgba(194,57,52,.12);color:var(--err)}
+.res-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;
+  color:var(--text2);margin-bottom:5px}
+.res-subj{background:var(--surface2);border:1px solid var(--border);border-radius:5px;
+  padding:7px 10px;font-size:12px;margin-bottom:4px}
+.res-body{background:var(--surface2);border:1px solid var(--border);border-radius:5px;
+  padding:9px 10px;font-size:12px;max-height:180px;overflow-y:auto;
+  white-space:pre-wrap;line-height:1.7}
+.res-acts{display:flex;gap:7px;margin-top:10px;flex-wrap:wrap}
+/* Var tags */
+.vtags{display:flex;gap:6px;flex-wrap:wrap;margin:7px 0}
+.vtag{background:rgba(1,118,211,.1);color:var(--accent);border:1px solid rgba(1,118,211,.25);
+  border-radius:4px;padding:2px 7px;font-size:11px;font-family:monospace}
+/* Toast */
+.toast{position:fixed;bottom:22px;right:22px;background:var(--surface);
+  border:1px solid var(--border);border-radius:8px;padding:11px 15px;
+  box-shadow:0 4px 18px rgba(0,0,0,.18);z-index:999;font-size:12px;
+  max-width:280px;transform:translateY(80px);opacity:0;transition:all .25s}
+.toast.show{transform:none;opacity:1}
+.toast.ok{border-left:4px solid var(--ok)}.toast.err{border-left:4px solid var(--err)}
+/* Action bar */
+.act-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#csvFile{display:none}
+.paste-lbl{font-size:12px;color:var(--text2);margin:12px 0 5px;display:block}
+</style>
+</head>
+<body>
+<div class="hdr">
+  <h1>🚀 Agentforce / Salesforce 提案メール一括生成</h1>
+  <p>SalesforceエクスポートCSVを読み込み、AIで個社化された提案メールを自動生成します</p>
+</div>
+
+<div class="wrap">
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab on" onclick="goTab('csv',this)">📄 CSV読み込み<span class="badge" id="bdgCsv" style="display:none">0</span></button>
+    <button class="tab" onclick="goTab('settings',this)">⚙️ 設定</button>
+    <button class="tab" onclick="goTab('results',this)">🚀 実行・結果<span class="badge" id="bdgRes" style="display:none">0</span></button>
+  </div>
+
+  <!-- ===== TAB 1: CSV ===== -->
+  <div class="panel on" id="tab-csv">
+    <div class="card">
+      <div class="card-title">📥 CSVファイルの読み込み</div>
+      <div class="dz" id="dz" onclick="document.getElementById('csvFile').click()">
+        <div class="dz-ico">📁</div>
+        <p><strong>クリックまたはドラッグ＆ドロップ</strong> でCSVを選択</p>
+        <p style="margin-top:5px;font-size:11px">Salesforceエクスポート形式（UTF-8 / Shift-JIS）対応</p>
+      </div>
+      <input type="file" id="csvFile" accept=".csv">
+      <span class="paste-lbl">または CSVテキストを直接貼り付け：</span>
+      <textarea id="csvPaste" rows="4" style="width:100%;padding:8px;border:1px solid var(--border);
+        border-radius:6px;background:var(--surface2);color:var(--text);font-family:monospace;font-size:12px;resize:vertical"
+        placeholder="企業名,WebサイトURL,担当者名,所属部署&#10;株式会社サンプル,https://example.co.jp,山田太郎,営業部"
+        oninput="onPaste()"></textarea>
+    </div>
+
+    <div class="card" id="mapCard" style="display:none">
+      <div class="card-title">🗂️ 列マッピング</div>
+      <p style="font-size:12px;color:var(--text2);margin-bottom:8px">CSV列と項目の対応を確認・調整してください</p>
+      <div class="col-map" id="colMap"></div>
+    </div>
+
+    <div class="card" id="prevCard" style="display:none">
+      <div class="card-title">👀 プレビュー <span style="font-size:12px;color:var(--text2)">(先頭5件)</span></div>
+      <div class="tbl-wrap" id="prevTbl"></div>
+      <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center">
+        <span style="font-size:12px;color:var(--text2)" id="totTxt"></span>
+        <button class="btn btn-p" onclick="goTabName('settings')">設定に進む →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== TAB 2: SETTINGS ===== -->
+  <div class="panel" id="tab-settings">
+    <div class="card">
+      <div class="card-title">🔑 Anthropic API設定</div>
+      <div class="fg">
+        <label>APIキー</label>
+        <input type="password" id="apiKey" placeholder="sk-ant-..." oninput="saveKey()">
+        <div class="hint">ブラウザのlocalStorageに保存されます（外部送信はされません）</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">👤 差出人設定</div>
+      <div class="fg">
+        <label>差出人名（件名末尾の「Salesforce ◯◯」に使用）</label>
+        <input type="text" id="sender" placeholder="田中一郎">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📅 日程候補</div>
+      <div class="fg">
+        <label>日程候補（プロンプト内 {日程候補} に置換）</label>
+        <textarea id="schedule" rows="4" placeholder="・6月16日（月）10:00〜11:00&#10;・6月17日（火）14:00〜15:00&#10;・6月18日（水）11:00〜12:00"></textarea>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">✍️ 生成オプション</div>
+      <div class="fg">
+        <label>文体</label>
+        <div class="radio-row">
+          <label><input type="radio" name="tone" value="polite" checked> 丁寧・ビジネス</label>
+          <label><input type="radio" name="tone" value="executive"> エグゼクティブ向け</label>
+        </div>
+      </div>
+      <div class="fg">
+        <label>件名パターン数</label>
+        <div class="radio-row">
+          <label><input type="radio" name="subjects" value="1" checked> 1パターン</label>
+          <label><input type="radio" name="subjects" value="3"> 3パターン</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📝 メール生成プロンプト</div>
+      <div class="fg">
+        <label>プロンプトテンプレート</label>
+        <div class="hint">使用できる変数：</div>
+        <div class="vtags">
+          <span class="vtag">{企業名}</span><span class="vtag">{URL}</span>
+          <span class="vtag">{担当者名}</span><span class="vtag">{部署名}</span>
+          <span class="vtag">{日程候補}</span>
+        </div>
+        <textarea id="prompt" rows="32" style="font-size:12px;line-height:1.65;margin-top:8px"></textarea>
+      </div>
+      <button class="btn btn-s" onclick="resetPrompt()">デフォルトに戻す</button>
+    </div>
+  </div>
+
+  <!-- ===== TAB 3: RESULTS ===== -->
+  <div class="panel" id="tab-results">
+    <div class="stats">
+      <div class="stat"><div class="stat-n" id="sTotal">0</div><div class="stat-l">対象企業数</div></div>
+      <div class="stat ok"><div class="stat-n" id="sOk">0</div><div class="stat-l">生成済み</div></div>
+      <div class="stat err"><div class="stat-n" id="sErr">0</div><div class="stat-l">エラー</div></div>
+    </div>
+
+    <div class="card">
+      <div class="act-bar">
+        <button class="btn btn-p btn-lg" id="btnStart" onclick="startGen()">▶ 生成開始</button>
+        <button class="btn btn-d" id="btnStop" onclick="stopGen()" style="display:none">■ 停止</button>
+        <button class="btn btn-s" id="btnDl" onclick="dlCSV()" disabled>⬇ CSV ダウンロード</button>
+      </div>
+      <div id="progWrap" style="display:none">
+        <div class="prog-bar"><div class="prog-fill" id="progFill" style="width:0%"></div></div>
+        <div class="prog-txt" id="progTxt">0 / 0</div>
+      </div>
+      <div class="log" id="logBox"></div>
+    </div>
+
+    <div id="resCards"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Constants ─────────────────────────────────────────────
+const MODEL = 'claude-sonnet-4-6';
+const DELAY_MS = 1500;
+const DEFAULT_PROMPT = `あなたはSalesforce（セールスフォース・ジャパン）の営業担当者です。
+以下の企業情報をもとに、Salesforce/Agentforceの提案・紹介メールを日本語で作成してください。
+
+【企業情報】
+企業名：{企業名}
+WebサイトURL：{URL}
+担当者名：{担当者名}
+所属部署：{部署名}
+
+【STEP1：企業分析】
+まず以下を推定・仮説立てしてください（メールには直接出力しない）
+- ビジネスモデル（誰に・何を・どのような方法で提供しているか）
+- 主な収益源
+- 世の中への価値提供
+- 経営者目線での課題（4つ）
+
+【STEP2：メール作成】
+上記分析を踏まえて、以下の構成でメールを作成してください。
+
+■ 件名の形式（必ずこの形式で）：
+【{企業名}様】{企業の個社化タイトル} / Salesforce {担当者名}
+
+■ 本文の構成：
+1. 宛名：企業名 + 担当者名 + 「様」
+2. 書き出し：
+   - 自己紹介（株式会社セールスフォース・ジャパン + 担当者名）
+   - 業界トレンド・課題感への言及（その業界特有の状況を1〜2文）
+   - 「お力添えできるのではないか」「ご意見交換の機会を」という打診
+3. 意見交換したい観点として4点を提示：
+   ① 〜（課題観点1）
+   ② 〜（課題観点2）
+   ③ 〜（課題観点3）
+   ④ 〜（課題観点4）
+   ※各観点は「タイトル + 2〜3文の説明」形式
+   ※製品名＋機能説明の羅列はしない
+   ※経営者目線・その会社に個社化した内容にする
+   ※所属部署がある場合はその部門の業務にマッチする内容にする
+4. 締め：
+   - 「上記はあくまで仮説ですが〜」と謙虚なスタンス
+   - 45〜60分の日程打診（{日程候補}を挿入）
+   - 丁寧な結び
+
+【制約】
+- 600〜700字以内でまとめる
+- 製品名＋「それで何ができるか」の説明は入れない
+- 「ご提案」という言葉は使わない。「意見交換」「情報共有」「ディスカッション」を使う
+- 売り込み感を排除し、相手にとっての「気づき・共感」を最優先
+- チャット上（アーティファクトではなく本文）にアウトプット
+
+【出力形式】
+件名：〇〇
+
+本文：
+〇〇`;
+
+// ── State ─────────────────────────────────────────────────
+let rows = [], headers = [], cmap = {co:-1,url:-1,name:-1,dept:-1};
+let results = [], running = false, abort = false, okCount = 0, errCount = 0;
+
+// ── Init ──────────────────────────────────────────────────
+window.onload = () => {
+  const k = localStorage.getItem('sf_api_key');
+  if (k) document.getElementById('apiKey').value = k;
+  document.getElementById('prompt').value = DEFAULT_PROMPT;
+
+  const dz = document.getElementById('dz');
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+  dz.addEventListener('drop', e => {
+    e.preventDefault(); dz.classList.remove('drag');
+    const f = e.dataTransfer.files[0]; if (f) readFile(f);
+  });
+  document.getElementById('csvFile').addEventListener('change', e => {
+    const f = e.target.files[0]; if (f) readFile(f);
+  });
+  if ('Notification' in window) Notification.requestPermission();
+};
+
+// ── Tab ───────────────────────────────────────────────────
+function goTab(id, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('on'));
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('on'));
+  document.getElementById('tab-' + id).classList.add('on');
+  btn.classList.add('on');
+}
+function goTabName(id) {
+  const btn = [...document.querySelectorAll('.tab')].find(b => b.getAttribute('onclick').includes(`'${id}'`));
+  if (btn) goTab(id, btn);
+}
+
+// ── CSV Parsing ───────────────────────────────────────────
+function parseCSV(txt) {
+  const lines = txt.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim().split('\n');
+  if (lines.length < 2) return null;
+  return { headers: parseLine(lines[0]), rows: lines.slice(1).filter(l => l.trim()).map(parseLine) };
+}
+function parseLine(line) {
+  const out = []; let cur = '', q = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') { q = !q; continue; }
+    if (c === ',' && !q) { out.push(cur); cur = ''; continue; }
+    cur += c;
+  }
+  out.push(cur);
+  return out.map(s => s.trim());
+}
+function readFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    let txt = e.target.result;
+    if (txt.charCodeAt(0) === 0xFEFF) txt = txt.slice(1);
+    loadData(txt);
+  };
+  // Try UTF-8 first; if garbled the user can paste
+  reader.readAsText(file, 'UTF-8');
+}
+function onPaste() {
+  const txt = document.getElementById('csvPaste').value.trim();
+  if (txt.length > 5) loadData(txt);
+}
+function loadData(txt) {
+  const parsed = parseCSV(txt);
+  if (!parsed || parsed.rows.length === 0) { toast('CSVの解析に失敗しました', 'err'); return; }
+  headers = parsed.headers;
+  rows = parsed.rows;
+  autoMap();
+  renderMap();
+  renderPrev();
+  document.getElementById('mapCard').style.display = '';
+  document.getElementById('prevCard').style.display = '';
+  document.getElementById('bdgCsv').style.display = 'inline-flex';
+  document.getElementById('bdgCsv').textContent = rows.length;
+  document.getElementById('totTxt').textContent = `合計 ${rows.length} 件`;
+  document.getElementById('sTotal').textContent = rows.length;
+  toast(`${rows.length} 件を読み込みました`, 'ok');
+}
+function autoMap() {
+  const h = headers.map(s => s.toLowerCase());
+  const find = kws => { for (const k of kws) { const i = h.findIndex(s => s.includes(k)); if (i >= 0) return i; } return -1; };
+  cmap.co   = find(['企業名','会社名','取引先名','account','company']);
+  cmap.url  = find(['url','website','ウェブ','サイト','ホームページ','web']);
+  cmap.name = find(['担当者','氏名','名前','contact','name','姓名']);
+  cmap.dept = find(['部署','所属','department','部門','役職']);
+}
+function renderMap() {
+  const fields = [
+    { k:'co',   lbl:'企業名 *' },
+    { k:'url',  lbl:'WebサイトURL *' },
+    { k:'name', lbl:'担当者名' },
+    { k:'dept', lbl:'所属部署' },
+  ];
+  document.getElementById('colMap').innerHTML = fields.map(f => `
+    <div>
+      <label>${f.lbl}</label>
+      <select onchange="cmap.${f.k}=+this.value;renderPrev()">
+        <option value="-1">-- 未選択 --</option>
+        ${headers.map((h,i) => `<option value="${i}"${cmap[f.k]===i?' selected':''}>${h}</option>`).join('')}
+      </select>
+    </div>`).join('');
+}
+function renderPrev() {
+  const g = (row, i) => i >= 0 && i < row.length ? row[i] : '';
+  const preview = rows.slice(0,5);
+  document.getElementById('prevTbl').innerHTML = `
+    <table class="tbl"><thead><tr>
+      <th>#</th><th>企業名</th><th>URL</th><th>担当者名</th><th>所属部署</th>
+    </tr></thead><tbody>
+    ${preview.map((r,i) => `<tr>
+      <td>${i+1}</td>
+      <td>${esc(g(r,cmap.co))}</td><td>${esc(g(r,cmap.url))}</td>
+      <td>${esc(g(r,cmap.name))}</td><td>${esc(g(r,cmap.dept))}</td>
+    </tr>`).join('')}
+    </tbody></table>`;
+}
+
+// ── Settings ──────────────────────────────────────────────
+function saveKey() { localStorage.setItem('sf_api_key', document.getElementById('apiKey').value); }
+function resetPrompt() { document.getElementById('prompt').value = DEFAULT_PROMPT; }
+
+// ── Generation ────────────────────────────────────────────
+async function startGen() {
+  if (!rows.length) { toast('CSVを読み込んでください', 'err'); goTabName('csv'); return; }
+  const apiKey = document.getElementById('apiKey').value.trim();
+  if (!apiKey) { toast('APIキーを設定してください', 'err'); goTabName('settings'); return; }
+  if (cmap.co < 0) { toast('企業名の列を設定してください', 'err'); goTabName('csv'); return; }
+
+  running = true; abort = false; results = []; okCount = 0; errCount = 0;
+  document.getElementById('btnStart').style.display = 'none';
+  document.getElementById('btnStop').style.display = 'inline-flex';
+  document.getElementById('btnDl').disabled = true;
+  document.getElementById('progWrap').style.display = '';
+  document.getElementById('resCards').innerHTML = '';
+  document.getElementById('logBox').innerHTML = '';
+  document.getElementById('sOk').textContent = '0';
+  document.getElementById('sErr').textContent = '0';
+
+  for (let i = 0; i < rows.length; i++) {
+    if (abort) { addLog('⛔ 停止されました', 'err'); break; }
+    const row = rows[i];
+    const co   = row[cmap.co]   || '';
+    const url  = cmap.url  >= 0 ? (row[cmap.url]  || '') : '';
+    const name = cmap.name >= 0 ? (row[cmap.name] || '') : '';
+    const dept = cmap.dept >= 0 ? (row[cmap.dept] || '') : '';
+
+    setProgress(i, rows.length, co);
+    addLog(`[${i+1}/${rows.length}] ${co} 処理中...`);
+
+    try {
+      const r = await callAPI(apiKey, co, url, name, dept);
+      r.co = co; r.url = url; r.name = name; r.dept = dept; r.status = '成功';
+      results.push(r);
+      okCount++;
+      addLog(`✓ ${co} 完了`, 'ok');
+      appendCard(r, results.length - 1);
+      document.getElementById('sOk').textContent = okCount;
+      document.getElementById('bdgRes').style.display = 'inline-flex';
+      document.getElementById('bdgRes').textContent = okCount;
+    } catch (e) {
+      results.push({ co, url, name, dept, subjects:[], body:'', status:`エラー: ${e.message}` });
+      errCount++;
+      addLog(`✗ ${co} — ${e.message}`, 'err');
+      document.getElementById('sErr').textContent = errCount;
+      appendCard(results[results.length-1], results.length - 1);
+    }
+
+    if (i < rows.length - 1 && !abort) await sleep(DELAY_MS);
+  }
+
+  running = false;
+  document.getElementById('btnStart').style.display = 'inline-flex';
+  document.getElementById('btnStop').style.display = 'none';
+  document.getElementById('btnDl').disabled = false;
+  setProgress(rows.length, rows.length, '');
+
+  if (!abort) {
+    addLog(`✅ 完了！ 生成: ${okCount} 件 / エラー: ${errCount} 件`, 'ok');
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification('✅ メール生成完了', { body: `${okCount} 件生成しました（エラー: ${errCount} 件）` });
+    }
+  }
+}
+function stopGen() { abort = true; addLog('停止リクエスト送信...', 'info'); }
+
+async function callAPI(apiKey, co, url, name, dept) {
+  const tmpl = document.getElementById('prompt').value;
+  const schedule = document.getElementById('schedule').value || '（日程候補は別途ご調整ください）';
+  const tone = document.querySelector('input[name="tone"]:checked').value;
+  const nSub = document.querySelector('input[name="subjects"]:checked').value;
+  const sender = document.getElementById('sender').value.trim();
+
+  let p = tmpl
+    .replace(/{企業名}/g, co)
+    .replace(/{URL}/g, url || '（URLなし）')
+    .replace(/{担当者名}/g, name || '担当者')
+    .replace(/{部署名}/g, dept || '')
+    .replace(/{日程候補}/g, schedule);
+
+  if (sender) p = p.replace(/Salesforce \{担当者名\}/g, `Salesforce ${sender}`)
+                   .replace(/Salesforce 担当者/g, `Salesforce ${sender}`);
+
+  if (tone === 'executive')
+    p += '\n\n【追加指示】文体はCxO・経営層向けに、格調高く端的に。';
+
+  if (nSub === '3')
+    p += '\n\n【追加指示】件名を3パターン出力してください。\n件名1：〇〇\n件名2：〇〇\n件名3：〇〇\n\n本文：\n〇〇\nという形式で出力してください。';
+
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-allow-browser-client': '1',
+    },
+    body: JSON.stringify({
+      model: MODEL,
+      max_tokens: 2048,
+      messages: [{ role: 'user', content: p }]
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error?.message || `HTTP ${res.status}`);
+  }
+  const data = await res.json();
+  return parseOutput(data.content[0].text, nSub === '3');
+}
+
+function parseOutput(txt, multi) {
+  const subjects = [];
+  let body = '';
+
+  if (multi) {
+    for (const m of txt.matchAll(/件名[1-3][:：]\s*(.+)/g)) subjects.push(m[1].trim());
+    const bm = txt.match(/本文[:：]\s*([\s\S]+)$/);
+    body = bm ? bm[1].trim() : txt;
+  } else {
+    const sm = txt.match(/^件名[:：]\s*(.+)/m);
+    if (sm) subjects.push(sm[1].trim());
+    const bm = txt.match(/本文[:：]\s*([\s\S]+)$/);
+    body = bm ? bm[1].trim() : txt.replace(/^件名[:：].+\n?/m, '').trim();
+  }
+
+  // Fallback: find 【X様】 pattern in subject
+  if (!subjects.length) {
+    const lines = txt.split('\n');
+    for (const l of lines) {
+      if (l.includes('【') && l.includes('様】')) { subjects.push(l.replace(/^件名[:：]\s*/,'').trim()); break; }
+    }
+  }
+  if (!body) body = txt;
+  return { subjects, body };
+}
+
+// ── Result Card ───────────────────────────────────────────
+function appendCard(r, idx) {
+  const isErr = r.status !== '成功';
+  const card = document.createElement('div');
+  card.className = 'res-card';
+  card.innerHTML = `
+    <div class="res-hd">
+      <div class="res-co">${esc(r.co)}</div>
+      <span class="res-st${isErr?' err':''}">${esc(r.status)}</span>
+    </div>
+    ${isErr
+      ? `<p style="color:var(--err);font-size:12px">${esc(r.status)}</p>`
+      : `<div style="margin-bottom:10px">
+          <div class="res-lbl">件名</div>
+          ${r.subjects.map((s,i) => `<div class="res-subj">${r.subjects.length>1?`<span style="font-size:10px;color:var(--text2);margin-right:5px">パターン${i+1}</span>`:''}${esc(s)}</div>`).join('')}
+        </div>
+        <div>
+          <div class="res-lbl">本文</div>
+          <div class="res-body">${esc(r.body)}</div>
+        </div>
+        <div class="res-acts">
+          <button class="btn btn-s" onclick="cpSubj(${idx})">📋 件名</button>
+          <button class="btn btn-s" onclick="cpBody(${idx})">📋 本文</button>
+          <button class="btn btn-p" onclick="cpAll(${idx})">📋 まとめてコピー</button>
+        </div>`}`;
+  document.getElementById('resCards').appendChild(card);
+}
+function cpSubj(i) { cp(results[i].subjects.join('\n'), '件名をコピーしました'); }
+function cpBody(i) { cp(results[i].body, '本文をコピーしました'); }
+function cpAll(i) {
+  const r = results[i];
+  const sub = r.subjects.length > 1
+    ? r.subjects.map((s,j) => `件名${j+1}：${s}`).join('\n')
+    : `件名：${r.subjects[0] || ''}`;
+  cp(sub + '\n\n本文：\n' + r.body, '件名と本文をコピーしました');
+}
+function cp(txt, msg) {
+  navigator.clipboard.writeText(txt).catch(() => {
+    const ta = Object.assign(document.createElement('textarea'), { value: txt });
+    document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+  });
+  toast(msg, 'ok');
+}
+
+// ── CSV Download ──────────────────────────────────────────
+function dlCSV() {
+  if (!results.length) return;
+  const BOM = '﻿';
+  const hdr = ['企業名','URL','担当者名','部署名','件名1','件名2','件名3','本文','ステータス'];
+  const body = results.map(r => [
+    r.co, r.url, r.name, r.dept,
+    r.subjects[0]||'', r.subjects[1]||'', r.subjects[2]||'',
+    (r.body||'').replace(/\n/g,'\\n'),
+    r.status
+  ]);
+  const csv = BOM + [hdr, ...body].map(row =>
+    row.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')
+  ).join('\n');
+  const d = new Date();
+  const ds = `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}`;
+  const a = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })),
+    download: `output_emails_${ds}.csv`
+  });
+  a.click();
+}
+
+// ── UI Helpers ────────────────────────────────────────────
+function setProgress(cur, tot, label) {
+  document.getElementById('progFill').style.width = (tot ? cur/tot*100 : 0) + '%';
+  document.getElementById('progTxt').textContent = label
+    ? `[${cur}/${tot}] ${label} 処理中...` : `${cur}/${tot} 完了`;
+}
+function addLog(msg, cls = '') {
+  const box = document.getElementById('logBox');
+  const d = document.createElement('div');
+  d.className = 'log-l ' + cls;
+  const t = new Date().toLocaleTimeString('ja-JP');
+  d.textContent = `[${t}] ${msg}`;
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+}
+function toast(msg, cls = '') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show ' + cls;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 3000);
+}
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+function pad(n) { return String(n).padStart(2,'0'); }
+</script>
+</body>
+</html>
